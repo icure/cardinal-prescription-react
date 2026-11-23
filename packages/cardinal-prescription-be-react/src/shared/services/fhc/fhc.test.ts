@@ -120,6 +120,19 @@ describe('the Recip-e expiration date (R-414)', () => {
     await sendRecipe(CONFIG, 'sam', PRESCRIBER, PATIENT, prescribed({ beginMoment: 20261006 }), CREDENTIALS, 'https://fhc.example.org')
     expect(requestOf(calls.created[0]!).expirationDate).toBe(20270104)
   })
+
+  it('never later than one year minus one day after the start: the Kmehr and the request agree (ERR200019)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 23, 10, 0))
+    try {
+      await sendRecipe(CONFIG, 'sam', PRESCRIBER, PATIENT, prescribed({ beginMoment: 20261123, endMoment: 20271123 }), CREDENTIALS, 'https://fhc.example.org')
+      const request = requestOf(calls.created[0]!)
+      expect(request.expirationDate).toBe(20271122)
+      expect(request.medications?.[0]?.endMoment).toBe(20271122)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 // happy-dom has no IndexedDB: a minimal one, enough for an empty store.

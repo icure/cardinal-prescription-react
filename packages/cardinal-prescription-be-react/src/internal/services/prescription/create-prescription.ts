@@ -4,7 +4,7 @@ import { makeParser, RegimenItem as ParsedRegimenItem } from '@icure/medication-
 import { StandardDosage, VmpGroup } from '@icure/cardinal-be-sam-sdk'
 
 import { createFhcCode } from '../../../shared/services/fhc'
-import { offsetDate } from '../../utils/date-helpers'
+import { capExpirationDate, convertIsoDateToYyyyMmDdNumber, offsetDate } from '../../utils/date-helpers'
 import { durationTimeUnitsEnum, getDurationInDays } from '../../utils/prescription-duration-helpers'
 import { PrescriptionFormType } from '../../types'
 import { MedicationType, PrescribedMedicationType } from '../../../shared/types'
@@ -140,21 +140,23 @@ const createRegimenItemsFromDosage = (dosage: string | undefined): RegimenItem[]
 const regimenOf = (formValues: PrescriptionFormType): RegimenItem[] | undefined =>
   formValues.regimen !== undefined ? (formValues.regimen.length > 0 ? formValues.regimen : undefined) : createRegimenItemsFromDosage(formValues.dosage)
 
+/**
+ * A prescription's start and "executable until" (YYYYMMDD), both moved by `offsetInDays` (a series'
+ * later prescriptions); the "executable until" never later than Recip-e accepts.
+ */
+const momentsOf = (formValues: PrescriptionFormType, offsetInDays: number): { beginMoment: number; endMoment: number } => {
+  const beginMoment = offsetDate(convertIsoDateToYyyyMmDdNumber(formValues.treatmentStartDate as string), offsetInDays)
+  const endMoment = offsetDate(convertIsoDateToYyyyMmDdNumber(formValues.executableUntil as string), offsetInDays)
+  return { beginMoment, endMoment: capExpirationDate(endMoment, beginMoment) }
+}
+
 const createSinglePrescribedMedication = (prescribedMedication: PrescribedMedicationType, formValues: PrescriptionFormType): PrescribedMedicationType[] => {
   return [
     {
       ...prescribedMedication,
       medication: new Medication({
         ...prescribedMedication.medication,
-        beginMoment: offsetDate(
-          parseInt((formValues.treatmentStartDate as string)?.replace(/-/g, '')),
-          formValues.periodicityTimeUnit ? parseInt(formValues.periodicityTimeUnit) * (formValues.periodicityDaysNumber ?? 1) : 0,
-        ),
-
-        endMoment: offsetDate(
-          parseInt((formValues.executableUntil as string)?.replace(/-/g, '')),
-          formValues.periodicityTimeUnit ? parseInt(formValues.periodicityTimeUnit) * (formValues.periodicityDaysNumber ?? 1) : 0,
-        ),
+        ...momentsOf(formValues, formValues.periodicityTimeUnit ? parseInt(formValues.periodicityTimeUnit) * (formValues.periodicityDaysNumber ?? 1) : 0),
         duration: new Duration({
           unit: createFhcCode('CD-TIMEUNIT', 'D'),
           value: getDurationInDays(formValues.durationTimeUnit as durationTimeUnitsEnum, formValues.duration as number),
@@ -199,15 +201,7 @@ const createMedicationForPrescription = (formValues: PrescriptionFormType, medic
 
   return new Medication({
     ...medicationData,
-    beginMoment: offsetDate(
-      parseInt((formValues.treatmentStartDate as string)?.replace(/-/g, '')),
-      formValues.periodicityTimeUnit ? parseInt(formValues.periodicityTimeUnit ?? '1') * (formValues.periodicityDaysNumber ?? 1) * idx : 0,
-    ),
-
-    endMoment: offsetDate(
-      parseInt((formValues.executableUntil as string)?.replace(/-/g, '')),
-      formValues.periodicityTimeUnit ? parseInt(formValues.periodicityTimeUnit ?? '1') * (formValues.periodicityDaysNumber ?? 1) * idx : 0,
-    ),
+    ...momentsOf(formValues, formValues.periodicityTimeUnit ? parseInt(formValues.periodicityTimeUnit ?? '1') * (formValues.periodicityDaysNumber ?? 1) * idx : 0),
     duration: new Duration({
       unit: createFhcCode('CD-TIMEUNIT', 'D'),
       value: getDurationInDays(formValues.durationTimeUnit as durationTimeUnitsEnum, formValues.duration as number),

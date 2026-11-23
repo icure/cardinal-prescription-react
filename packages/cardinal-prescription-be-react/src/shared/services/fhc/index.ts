@@ -1,6 +1,6 @@
 import { CertificateValidationResultType, PrescribedMedicationType, TokenStore } from '../../types'
-import { Code as FhcCode, fhcRecipeApi, fhcStsApi, HealthcareParty, Patient, Prescription, PrescriptionRequest, UUIDType } from '@icure/be-fhc-lite-api'
-import { dateEncode, offsetDate } from '../../../internal/utils/date-helpers'
+import { Code as FhcCode, fhcRecipeApi, fhcStsApi, HealthcareParty, Medication, Patient, Prescription, PrescriptionRequest, UUIDType } from '@icure/be-fhc-lite-api'
+import { capExpirationDate, dateEncode, offsetDate } from '../../../internal/utils/date-helpers'
 import { loadAndDecryptCertificate } from '../certificate'
 import { cardinalLanguage } from '../i18n'
 
@@ -41,15 +41,27 @@ const resolveCredentials = async (source: ConnectorCredentialsSource): Promise<C
 // A Recip-e prescription is executable for 90 days when the prescriber sets no "executable until".
 const DEFAULT_VALIDITY_DAYS = 90
 
+const deliveryDateOf = (prescribedMedication: PrescribedMedicationType): number => prescribedMedication.medication.beginMoment ?? dateEncode(new Date())
+
+// Never later than Recip-e accepts: it caps the request's date but not the Kmehr's, and then refuses
+// the prescription as badly formed (ERR200018 / ERR200019).
+const expirationDateOf = (prescribedMedication: PrescribedMedicationType): number => {
+  const start = deliveryDateOf(prescribedMedication)
+  return capExpirationDate(prescribedMedication.medication.endMoment ?? offsetDate(start, DEFAULT_VALIDITY_DAYS), start)
+}
+
 const makePrescriptionRequest = (
   config: FhcServiceConfig,
   samVersion: string,
   prescriber: HealthcareParty,
   patient: Patient,
   prescribedMedication: PrescribedMedicationType,
-): PrescriptionRequest =>
-  new PrescriptionRequest({
-    medications: [prescribedMedication.medication],
+): PrescriptionRequest => {
+  const expirationDate = expirationDateOf(prescribedMedication)
+  const { medication } = prescribedMedication
+  return new PrescriptionRequest({
+    // The medication's own "executable until" agrees with the request's.
+    medications: [medication.endMoment && medication.endMoment > expirationDate ? new Medication({ ...medication, endMoment: expirationDate }) : medication],
     patient: {
       firstName: patient.firstName,
       lastName: patient.lastName,
@@ -72,12 +84,13 @@ const makePrescriptionRequest = (
     vision: prescribedMedication.pharmacistVisibility,
     visionOthers: prescribedMedication.prescriberVisibility,
     samVersion,
-    deliveryDate: prescribedMedication.medication.beginMoment ?? dateEncode(new Date()),
+    deliveryDate: deliveryDateOf(prescribedMedication),
     // The "executable until" date; it used to be the start date (`beginMoment`), so a prescription
     // sent from the modal expired the day it started.
-    expirationDate: prescribedMedication.medication.endMoment ?? offsetDate(prescribedMedication.medication.beginMoment ?? dateEncode(new Date()), DEFAULT_VALIDITY_DAYS),
+    expirationDate,
     lang: cardinalLanguage.getLanguage(),
   })
+}
 
 export const createFhcCode = (type: string, code: string, version = '1.0') =>
   new FhcCode({

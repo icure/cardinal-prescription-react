@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { Medication } from '@icure/be-fhc-lite-api'
 import { VmpGroup } from '@icure/cardinal-be-sam-sdk'
 import { createPrescribedMedication, createPosologyFromStandardDosage, createRegimenItemsFromDosage } from './create-prescription'
@@ -101,5 +101,48 @@ describe('createPrescribedMedication', () => {
     const uuids = new Set(result.map((r) => r.uuid))
     expect(uuids.size).toBe(3)
     result.forEach((r) => expect(r.medication.instructionForPatient).toBe(baseForm.dosage))
+  })
+})
+
+describe('the "executable until" date of a created prescription', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 10, 23, 10, 0))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const medication: MedicationType = {
+    id: 'med-1',
+    title: 'Aspirin',
+    regulatory: { be: { ampId: 'amp-1', cnk: '1234567', dmppProductId: 'prod-1', intendedName: 'Aspirin' } },
+  } as MedicationType
+  const form = { ...baseForm, treatmentStartDate: '2026-11-23' }
+
+  it('is at most one year minus one day after the start', () => {
+    const [created] = createPrescribedMedication({ ...form, executableUntil: '2027-11-23' }, undefined, medication)
+    expect(created!.medication).toMatchObject({ beginMoment: 20261123, endMoment: 20271122 })
+  })
+
+  it('keeps an earlier date', () => {
+    const [created] = createPrescribedMedication({ ...form, executableUntil: '2027-02-21' }, undefined, medication)
+    expect(created!.medication.endMoment).toBe(20270221)
+  })
+
+  it("caps a series' later prescriptions at one year minus one day after today", () => {
+    const created = createPrescribedMedication(
+      { ...form, executableUntil: '2027-11-22', prescriptionsNumber: 2, periodicityTimeUnit: '30', periodicityDaysNumber: 1 },
+      undefined,
+      medication,
+    )
+    expect(created.map((c) => [c.medication.beginMoment, c.medication.endMoment])).toEqual([
+      [20261123, 20271122],
+      [20261223, 20271122],
+    ])
+  })
+
+  it('caps a modified prescription too', () => {
+    const existing = { uuid: 'x', medication: new Medication({ compoundPrescription: 'x' }) } as PrescribedMedicationType
+    const [modified] = createPrescribedMedication({ ...form, executableUntil: '2027-11-23' }, existing)
+    expect(modified!.medication.endMoment).toBe(20271122)
   })
 })

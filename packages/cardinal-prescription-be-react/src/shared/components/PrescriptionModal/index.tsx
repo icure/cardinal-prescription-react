@@ -3,7 +3,13 @@ import { makeParser, marshal, RegimenItem as ParsedRegimenItem } from '@icure/me
 import { MagistralText, RegimenItem } from '@icure/be-fhc-lite-api'
 import { SamText, SamV2Api } from '@icure/cardinal-be-sam-sdk'
 import { MedicationType, PosologyEditorComponent, PosologyEditorValue, PrescribedMedicationType } from '../../types'
-import { getExecutableUntilDate, getTreatmentStartDate } from '../../../internal/utils/date-helpers'
+import {
+  convertIsoDateToYyyyMmDdNumber,
+  convertYyyyMmDdNumberToIsoDate,
+  getExecutableUntilDate,
+  getTreatmentStartDate,
+  latestExpirationDate,
+} from '../../../internal/utils/date-helpers'
 import { suffixPrefixOverlap } from '../../../internal/utils/dosage-helpers'
 import { cardinalLanguage, t } from '../../services/i18n'
 import { getDurationFromDays, getDurationTimeUnits, getPeriodicityTimeUnits } from '../../../internal/utils/prescription-duration-helpers'
@@ -131,6 +137,9 @@ export const PrescriptionModal: React.FC<Props> = ({
   } = useForm<PrescriptionFormType>({ defaultValues })
 
   const dosage = watch('dosage')
+  // Recip-e: executable at most one year minus one day after the start (a series' later prescriptions are capped when created).
+  const treatmentStartDate = watch('treatmentStartDate')
+  const latestExecutableUntil = treatmentStartDate ? convertYyyyMmDdNumberToIsoDate(latestExpirationDate(convertIsoDateToYyyyMmDdNumber(treatmentStartDate))) : undefined
   const regimen = watch('regimen')
   const prescriptionsNumber = watch('prescriptionsNumber')
   const periodicityTimeUnit = watch('periodicityTimeUnit')
@@ -413,8 +422,10 @@ export const PrescriptionModal: React.FC<Props> = ({
                   id="executableUntil"
                   type="date"
                   required
+                  max={latestExecutableUntil}
                   {...register('executableUntil', {
                     required: t('prescription.form.fieldRequired'),
+                    validate: (value) => !value || !latestExecutableUntil || value <= latestExecutableUntil || t('prescription.form.executableUntilTooLate'),
                   })}
                   errorMessage={prescriptionFormErrors['executableUntil']?.message}
                 />

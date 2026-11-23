@@ -491,7 +491,11 @@ nothing is sent.
 
 - **Dates**: the prescription's `deliveryDate` is its start (`beginMoment`, today when unset) and its `expirationDate` the
   "executable until" date (`endMoment`), or 90 days after the start when unset. (Before 0.3.0 the expiration was the
-  start date.)
+  start date.) The expiration is never later than one year minus one day after the start, nor than one year minus one
+  day after the day it is sent: Recip-e caps the request's date but not the Kmehr's, and then refuses the prescription
+  as badly formed (ERR200018 / ERR200019). `sendRecipe` brings a later date back to that limit (in the request and in
+  the medication sent), `PrescriptionModal` offers no later "executable until" (defaulting to that limit) and refuses
+  one, and the prescriptions it creates are capped the same way, a series' later ones included.
 - **`TokenStore`**: `get` resolves to `undefined` on a miss (it must not reject); `createIndexedDbTokenStore()` opens its
   database on first use only.
 - **Console**: no SSIN, passphrase or posology text is written to `console.*`.
