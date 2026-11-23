@@ -80,6 +80,7 @@ var prescriptionTranslations = {
       cancel: "Annuler",
       submit: "Soumettre",
       fieldRequired: "Ce champ est requis",
+      executableUntilTooLate: "Au plus tard un an moins un jour apr\xE8s le d\xE9but du traitement",
       fieldInvalid: "Champ invalide",
       instructionLabelNone: "Aucun",
       posologySuggestions: "Suggestions de posologie"
@@ -135,6 +136,7 @@ var prescriptionTranslations = {
       cancel: "Cancel",
       submit: "Submit",
       fieldRequired: "This field is required",
+      executableUntilTooLate: "At most one year minus one day after the start of treatment",
       fieldInvalid: "Invalid field",
       instructionLabelNone: "None",
       posologySuggestions: "Posology suggestions"
@@ -190,6 +192,7 @@ var prescriptionTranslations = {
       cancel: "Annuleren",
       submit: "Indienen",
       fieldRequired: "Dit veld is verplicht",
+      executableUntilTooLate: "Uiterlijk \xE9\xE9n jaar min \xE9\xE9n dag na de start van de behandeling",
       fieldInvalid: "Ongeldig veld",
       instructionLabelNone: "Geen",
       posologySuggestions: "Doseringsvoorstellen"
@@ -245,6 +248,7 @@ var prescriptionTranslations = {
       cancel: "Abbrechen",
       submit: "Absenden",
       fieldRequired: "Dieses Feld ist erforderlich",
+      executableUntilTooLate: "H\xF6chstens ein Jahr minus einen Tag nach Behandlungsbeginn",
       fieldInvalid: "Ung\xFCltiges Feld",
       instructionLabelNone: "Keine",
       posologySuggestions: "Dosierungsvorschl\xE4ge"
@@ -2328,23 +2332,27 @@ var convertYyyyMmDdNumberToIsoDate = (dateNumber) => {
   const day = (dateNumber % 100).toString().padStart(2, "0");
   return `${year}-${month}-${day}`;
 };
-var getTreatmentStartDate = (prescribedMedication) => {
-  if (prescribedMedication?.medication.beginMoment) {
-    return convertYyyyMmDdNumberToIsoDate(prescribedMedication?.medication.beginMoment);
-  } else {
-    return (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
-  }
-};
+var convertIsoDateToYyyyMmDdNumber = (isoDate) => parseInt(isoDate.replace(/-/g, ""));
+var today = () => dateEncode(/* @__PURE__ */ new Date());
+var getTreatmentStartDate = (prescribedMedication) => convertYyyyMmDdNumberToIsoDate(prescribedMedication?.medication.beginMoment ?? today());
 var getExecutableUntilDate = (prescribedMedication) => {
-  if (prescribedMedication?.medication.endMoment) {
-    return convertYyyyMmDdNumberToIsoDate(prescribedMedication.medication.endMoment);
-  } else {
-    const startDay = /* @__PURE__ */ new Date();
-    const nextYear = new Date(startDay);
-    nextYear.setFullYear(startDay.getFullYear() + 1);
-    return nextYear.toISOString().split("T")[0];
-  }
+  const start = prescribedMedication?.medication.beginMoment ?? today();
+  const latest = latestExpirationDate(start);
+  const end = prescribedMedication?.medication.endMoment;
+  return convertYyyyMmDdNumberToIsoDate(end ? Math.min(end, latest) : latest);
 };
+function addOneYear(date) {
+  const year = Math.floor(date / 1e4) + 1;
+  const month = Math.floor(date / 100) % 100;
+  const lastDayOfMonth = new Date(year, month, 0).getDate();
+  return year * 1e4 + month * 100 + Math.min(date % 100, lastDayOfMonth);
+}
+function latestExpirationDate(start, sendDay = today()) {
+  return Math.min(offsetDate(addOneYear(start), -1), offsetDate(addOneYear(sendDay), -1));
+}
+function capExpirationDate(expiration, start, sendDay = today()) {
+  return Math.min(expiration, latestExpirationDate(start, sendDay));
+}
 var formatTimestamp = (timestamp) => {
   if (!timestamp) {
     return void 0;
@@ -3826,40 +3834,50 @@ var deleteCertificate = async (hcp_ssin) => {
 };
 
 // src/shared/services/fhc/index.ts
-import { Code as FhcCode, fhcRecipeApi, fhcStsApi, PrescriptionRequest } from "@icure/be-fhc-lite-api";
+import { Code as FhcCode, fhcRecipeApi, fhcStsApi, Medication as Medication2, PrescriptionRequest } from "@icure/be-fhc-lite-api";
 var isCredentials = (value) => typeof value !== "string";
 var resolveCredentials = async (source) => typeof source === "function" ? await source() : source;
 var DEFAULT_VALIDITY_DAYS = 90;
-var makePrescriptionRequest = (config, samVersion, prescriber, patient, prescribedMedication) => new PrescriptionRequest({
-  medications: [prescribedMedication.medication],
-  patient: {
-    firstName: patient.firstName,
-    lastName: patient.lastName,
-    ssin: patient.ssin,
-    dateOfBirth: patient.dateOfBirth
-  },
-  hcp: {
-    firstName: prescriber.firstName,
-    lastName: prescriber.lastName,
-    ssin: prescriber.ssin,
-    nihii: prescriber.nihii,
-    addresses: prescriber.addresses
-  },
-  feedback: false,
-  vendorName: config.vendor.vendorName,
-  vendorEmail: config.vendor.vendorEmail,
-  vendorPhone: config.vendor.vendorPhone,
-  packageName: config.samPackage.packageName,
-  packageVersion: config.samPackage.packageVersion,
-  vision: prescribedMedication.pharmacistVisibility,
-  visionOthers: prescribedMedication.prescriberVisibility,
-  samVersion,
-  deliveryDate: prescribedMedication.medication.beginMoment ?? dateEncode(/* @__PURE__ */ new Date()),
-  // The "executable until" date; it used to be the start date (`beginMoment`), so a prescription
-  // sent from the modal expired the day it started.
-  expirationDate: prescribedMedication.medication.endMoment ?? offsetDate(prescribedMedication.medication.beginMoment ?? dateEncode(/* @__PURE__ */ new Date()), DEFAULT_VALIDITY_DAYS),
-  lang: cardinalLanguage.getLanguage()
-});
+var deliveryDateOf = (prescribedMedication) => prescribedMedication.medication.beginMoment ?? dateEncode(/* @__PURE__ */ new Date());
+var expirationDateOf = (prescribedMedication) => {
+  const start = deliveryDateOf(prescribedMedication);
+  return capExpirationDate(prescribedMedication.medication.endMoment ?? offsetDate(start, DEFAULT_VALIDITY_DAYS), start);
+};
+var makePrescriptionRequest = (config, samVersion, prescriber, patient, prescribedMedication) => {
+  const expirationDate = expirationDateOf(prescribedMedication);
+  const { medication } = prescribedMedication;
+  return new PrescriptionRequest({
+    // The medication's own "executable until" agrees with the request's.
+    medications: [medication.endMoment && medication.endMoment > expirationDate ? new Medication2({ ...medication, endMoment: expirationDate }) : medication],
+    patient: {
+      firstName: patient.firstName,
+      lastName: patient.lastName,
+      ssin: patient.ssin,
+      dateOfBirth: patient.dateOfBirth
+    },
+    hcp: {
+      firstName: prescriber.firstName,
+      lastName: prescriber.lastName,
+      ssin: prescriber.ssin,
+      nihii: prescriber.nihii,
+      addresses: prescriber.addresses
+    },
+    feedback: false,
+    vendorName: config.vendor.vendorName,
+    vendorEmail: config.vendor.vendorEmail,
+    vendorPhone: config.vendor.vendorPhone,
+    packageName: config.samPackage.packageName,
+    packageVersion: config.samPackage.packageVersion,
+    vision: prescribedMedication.pharmacistVisibility,
+    visionOthers: prescribedMedication.prescriberVisibility,
+    samVersion,
+    deliveryDate: deliveryDateOf(prescribedMedication),
+    // The "executable until" date; it used to be the start date (`beginMoment`), so a prescription
+    // sent from the modal expired the day it started.
+    expirationDate,
+    lang: cardinalLanguage.getLanguage()
+  });
+};
 var createFhcCode = (type, code, version = "1.0") => new FhcCode({
   id: `${type}:${code}:${version}`,
   type,
@@ -5999,7 +6017,7 @@ var StandardDosages = ({ dosages, language, onSelectDosage }) => {
 };
 
 // src/internal/services/prescription/create-prescription.ts
-import { Duration, Medication as Medication2, Medicinalproduct, RegimenItem, Substanceproduct } from "@icure/be-fhc-lite-api";
+import { Duration, Medication as Medication3, Medicinalproduct, RegimenItem, Substanceproduct } from "@icure/be-fhc-lite-api";
 import { v4 as uuid } from "uuid";
 import { makeParser } from "@icure/medication-sdk";
 var createRegimenItemsFromDosage = (dosage) => {
@@ -6098,20 +6116,18 @@ var createRegimenItemsFromDosage = (dosage) => {
   }
 };
 var regimenOf = (formValues) => formValues.regimen !== void 0 ? formValues.regimen.length > 0 ? formValues.regimen : void 0 : createRegimenItemsFromDosage(formValues.dosage);
+var momentsOf = (formValues, offsetInDays) => {
+  const beginMoment = offsetDate(convertIsoDateToYyyyMmDdNumber(formValues.treatmentStartDate), offsetInDays);
+  const endMoment = offsetDate(convertIsoDateToYyyyMmDdNumber(formValues.executableUntil), offsetInDays);
+  return { beginMoment, endMoment: capExpirationDate(endMoment, beginMoment) };
+};
 var createSinglePrescribedMedication = (prescribedMedication, formValues) => {
   return [
     {
       ...prescribedMedication,
-      medication: new Medication2({
+      medication: new Medication3({
         ...prescribedMedication.medication,
-        beginMoment: offsetDate(
-          parseInt(formValues.treatmentStartDate?.replace(/-/g, "")),
-          formValues.periodicityTimeUnit ? parseInt(formValues.periodicityTimeUnit) * (formValues.periodicityDaysNumber ?? 1) : 0
-        ),
-        endMoment: offsetDate(
-          parseInt(formValues.executableUntil?.replace(/-/g, "")),
-          formValues.periodicityTimeUnit ? parseInt(formValues.periodicityTimeUnit) * (formValues.periodicityDaysNumber ?? 1) : 0
-        ),
+        ...momentsOf(formValues, formValues.periodicityTimeUnit ? parseInt(formValues.periodicityTimeUnit) * (formValues.periodicityDaysNumber ?? 1) : 0),
         duration: new Duration({
           unit: createFhcCode("CD-TIMEUNIT", "D"),
           value: getDurationInDays(formValues.durationTimeUnit, formValues.duration)
@@ -6151,16 +6167,9 @@ var determineMedicationData = (medicationToPrescribe) => {
 };
 var createMedicationForPrescription = (formValues, medicationToPrescribe, idx) => {
   const medicationData = determineMedicationData(medicationToPrescribe);
-  return new Medication2({
+  return new Medication3({
     ...medicationData,
-    beginMoment: offsetDate(
-      parseInt(formValues.treatmentStartDate?.replace(/-/g, "")),
-      formValues.periodicityTimeUnit ? parseInt(formValues.periodicityTimeUnit ?? "1") * (formValues.periodicityDaysNumber ?? 1) * idx : 0
-    ),
-    endMoment: offsetDate(
-      parseInt(formValues.executableUntil?.replace(/-/g, "")),
-      formValues.periodicityTimeUnit ? parseInt(formValues.periodicityTimeUnit ?? "1") * (formValues.periodicityDaysNumber ?? 1) * idx : 0
-    ),
+    ...momentsOf(formValues, formValues.periodicityTimeUnit ? parseInt(formValues.periodicityTimeUnit ?? "1") * (formValues.periodicityDaysNumber ?? 1) * idx : 0),
     duration: new Duration({
       unit: createFhcCode("CD-TIMEUNIT", "D"),
       value: getDurationInDays(formValues.durationTimeUnit, formValues.duration)
@@ -6315,6 +6324,8 @@ var PrescriptionModal = ({
     formState: { errors: prescriptionFormErrors }
   } = useForm2({ defaultValues });
   const dosage = watch("dosage");
+  const treatmentStartDate = watch("treatmentStartDate");
+  const latestExecutableUntil = treatmentStartDate ? convertYyyyMmDdNumberToIsoDate(latestExpirationDate(convertIsoDateToYyyyMmDdNumber(treatmentStartDate))) : void 0;
   const regimen = watch("regimen");
   const prescriptionsNumber = watch("prescriptionsNumber");
   const periodicityTimeUnit = watch("periodicityTimeUnit");
@@ -6575,8 +6586,10 @@ var PrescriptionModal = ({
               id: "executableUntil",
               type: "date",
               required: true,
+              max: latestExecutableUntil,
               ...register("executableUntil", {
-                required: t("prescription.form.fieldRequired")
+                required: t("prescription.form.fieldRequired"),
+                validate: (value) => !value || !latestExecutableUntil || value <= latestExecutableUntil || t("prescription.form.executableUntilTooLate")
               }),
               errorMessage: prescriptionFormErrors["executableUntil"]?.message
             }
