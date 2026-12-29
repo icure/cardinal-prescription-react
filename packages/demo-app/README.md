@@ -1,76 +1,110 @@
-# Cardinal Prescription Demo App 🇧🇪🇨🇭
+# Cardinal Prescription React: demo app
 
-This is a Vite + React app that consumes `@icure/cardinal-prescription-be-react` from `dist/` (not from source) —
-it's the primary way to exercise the library end-to-end, since there is no other test suite for it beyond
-[the Playwright e2e suite](#e2e-tests) and the library's own unit tests.
+A Vite and React application that shows the [`@icure/cardinal-prescription-be-react`](../cardinal-prescription-be-react/README.md) library in use.
 
-> For the library's features, components and API reference — including the Swiss (medINDEX) medication provider,
-> regulatory badge registry, and display atoms — see
-> [`packages/cardinal-prescription-be-react/README.md`](../cardinal-prescription-be-react/README.md).
+> [!NOTE]
+> This package is not published. For the components and functions of the library, see the [package documentation](../cardinal-prescription-be-react/README.md).
 
-It has two tabs, matching the library's country scope:
+## Contents
 
-- **Belgium** — certificate upload, SAM medication search, prescription creation/editing/sending via Recip-e,
-  and printing.
-- **Switzerland** — medINDEX-powered medication search only (no certificate/auth). Prescription drafting, the
-  drafts list, and the Swiss ordonnance print view are all implemented in this demo app itself, not the library
-  (see [Switzerland (medINDEX) Support](../cardinal-prescription-be-react/README.md#switzerland-medindex-support)
-  for why).
+- [What the demo shows](#what-the-demo-shows)
+- [Requirements](#requirements)
+- [Setup](#setup)
+- [Run the demo](#run-the-demo)
+- [Change the library](#change-the-library)
+- [Build](#build)
+- [Browser tests](#browser-tests)
+
+## What the demo shows
+
+The demo has two tabs:
+
+| Tab         | What it shows                                                                                        | Main file                                           |
+| ----------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Belgium     | The complete flow: certificate, SAM medication search, prescription, sending to Recip-e and printing | [`BelgiumTab.tsx`](src/tabs/BelgiumTab.tsx)         |
+| Switzerland | The medINDEX medication search, with a prescription form, a list of drafts and a print view          | [`SwitzerlandTab.tsx`](src/tabs/SwitzerlandTab.tsx) |
+
+In the Belgium tab, the medication search appears only when the certificate is valid.
+
+The library has medication search only for Switzerland. The Swiss prescription form, the list of drafts and the print view are part of this demo (in [`src/tabs/switzerland`](src/tabs/switzerland)), not of the library. See [Switzerland (medINDEX) support](../cardinal-prescription-be-react/README.md#switzerland-medindex-support).
+
+## Requirements
+
+- Node.js 20.19 or later (or 22.12 or later) and Yarn 4
+
+For the Belgium tab:
+
+- An iCure account for a healthcare professional, to access SAM. In the [Cockpit](https://cockpit.icure.dev), [create the healthcare professional](https://docs.icure.com/cockpit/how-to/how-to-manage-hcp#creating-an-hcp), then [generate an authentication token](https://docs.icure.com/cockpit/how-to/how-to-manage-hcp#generating-an-authentication-token).
+- A valid eHealth acceptance certificate, to check the certificate and send prescriptions
+
+For the Switzerland tab:
+
+- A medINDEX server that the browser can reach. It needs no account or certificate.
 
 ## Setup
 
-From the repo root:
+Run these commands in the root folder of the repository:
 
 ```bash
 yarn install
-```
-
-Copy `.env.example` to `.env.local` (gitignored) in this package and fill in your values:
-
-```bash
+yarn build
 cp packages/demo-app/.env.example packages/demo-app/.env.local
 ```
 
-| Variable                   | Used by     | Notes                                                                                     |
-| -------------------------- | ----------- | ------------------------------------------------------------------------------------------ |
-| `VITE_ICURE_USERNAME`      | Belgium tab | HCP email — see `.env.example` for how to create one in [Cockpit](https://cockpit.icure.dev/) |
-| `VITE_ICURE_PASSWORD`      | Belgium tab | The HCP's active authentication token                                                     |
-| `VITE_ICURE_URL`           | Belgium tab | iCure URL (SAM v2 endpoints); defaults to the nightly environment                          |
-| `VITE_FHC_URL`             | Belgium tab | Free Health Connector URL (Recip-e transmission)                                           |
-| `VITE_CARDINAL_LANGUAGE`   | Both tabs   | UI language: `fr` \| `nl` \| `de` \| `en`                                                  |
-| `VITE_MEDINDEX_URL`        | Switzerland tab | medINDEX server base URL; defaults to `http://localhost:8080/rest/v2/medindex` for local dev |
+Then write your own values in `packages/demo-app/.env.local`. Git ignores this file.
 
-The Switzerland tab needs a medINDEX server reachable at `VITE_MEDINDEX_URL` — medINDEX is public reference data
-with no authentication, but you're responsible for having a server to point at.
+| Variable                 | Tab         | Required | Value                                                                                       |
+| ------------------------ | ----------- | -------- | ------------------------------------------------------------------------------------------- |
+| `VITE_ICURE_USERNAME`    | Belgium     | Yes      | The email address of the healthcare professional                                            |
+| `VITE_ICURE_PASSWORD`    | Belgium     | Yes      | The authentication token of the healthcare professional                                     |
+| `VITE_ICURE_URL`         | Belgium     | No       | The iCure address for SAM. Default: `https://nightly.icure.cloud`                           |
+| `VITE_FHC_URL`           | Belgium     | No       | The Freehealth Connector address, to send to Recip-e. Default: `https://fhcacc.icure.cloud` |
+| `VITE_CARDINAL_LANGUAGE` | Both        | No       | The language: `fr`, `nl`, `de` or `en`. Default: `fr`                                       |
+| `VITE_MEDINDEX_URL`      | Switzerland | No       | The address of the medINDEX server. Default: `http://localhost:8080/rest/v2/medindex`       |
 
-## Running
+The demo does not start without `VITE_ICURE_USERNAME` and `VITE_ICURE_PASSWORD`, even if you use only the Switzerland tab.
 
-From the repo root:
+The prescriber, the patient, the `vendor` and the `samPackage` are test values written in [`BelgiumTab.tsx`](src/tabs/BelgiumTab.tsx). The SSIN and the NIHII number of the prescriber must match your certificate, so change them there.
+
+## Run the demo
+
+Run this command in the root folder of the repository:
 
 ```bash
 yarn start
 ```
 
-If you've changed the library's source, rebuild it first — the demo app consumes `packages/cardinal-prescription-be-react/dist`, not `src`:
+The demo opens in your browser at `http://localhost:3000`.
+
+## Change the library
+
+The demo uses the built library (`packages/cardinal-prescription-be-react/dist`), not its source. After you change the library, build it again:
 
 ```bash
 yarn build
 ```
 
-or, while iterating, run the library's watch build (`yarn workspace @icure/cardinal-prescription-be-react dev`)
-alongside `yarn start`.
+Or build it each time a file changes, in a second terminal:
 
-## Building
+```bash
+yarn workspace @icure/cardinal-prescription-be-react dev
+```
+
+## Build
+
+This command checks the types and builds the demo:
 
 ```bash
 yarn workspace demo-app build
 ```
 
-## E2E tests
+## Browser tests
 
-A Playwright suite lives under `e2e/` at the repo root (`yarn test:e2e`):
+The Playwright tests are in the [`e2e`](../../e2e) folder at the root of the repository. They use this demo, so build the library first (`yarn build`).
 
-- The Belgium specs are kept byte-identical with the [Angular reference app](https://github.com/icure/cardinal-prescription-angular)'s own suite, to verify UI parity; sending/printing tests hit the Recip-e acceptance environment for real, so they need the Belgium `.env.local` credentials above plus a test practitioner certificate.
-- `e2e/ch/` is a react-only suite for the Switzerland tab (medication search, the prescription form, drafts list, print view, and regulatory badges) — it needs a running medINDEX server at `VITE_MEDINDEX_URL`, no certificate.
+| Command                 | What it tests                                                                                   | What it needs                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `yarn test:e2e`         | The Belgium tab, with the same tests as the Angular version, and the Switzerland tab (`e2e/ch`) | The values in `.env.local`, a test certificate, and a medINDEX server for `e2e/ch` |
+| `yarn test:e2e:harness` | Each component alone in [`harness.html`](harness.html): styles, accessibility and theming       | Nothing: no server, no account                                                     |
 
-The library must be rebuilt (`yarn build`) after source changes before running e2e — same as running the demo app.
+The Belgium tests that send and print use the real Recip-e acceptance environment. See [TESTING.md](../../TESTING.md) for more about the tests.
