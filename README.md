@@ -1,345 +1,245 @@
-# Cardinal Prescription React Component 🇧🇪🇨🇭
+# Cardinal Prescription React
 
-This started as a **Belgian-specific** React library for healthcare professionals to **manage electronic
-prescriptions**, and now also ships **Swiss medication search** powered by medINDEX. It integrates iCure's APIs —
-`@icure/be-fhc-lite-api`, `@icure/cardinal-be-sam-sdk` (SAM, Belgium), `@icure/medindex-sdk` (medINDEX, Switzerland)
-and `@icure/medication-sdk` — to streamline:
+![ui-component](https://img.shields.io/badge/ui--component-1f6feb)
+![belgium](https://img.shields.io/badge/belgium-d97706)
+![switzerland](https://img.shields.io/badge/switzerland-d97706)
+![cardinal](https://img.shields.io/badge/cardinal-7c3aed)
+![e-prescription](https://img.shields.io/badge/e--prescription-7c3aed)
+![sam](https://img.shields.io/badge/sam-7c3aed)
+![react](https://img.shields.io/badge/react-555555)
+![typescript](https://img.shields.io/badge/typescript-555555)
+[![npm version](https://img.shields.io/npm/v/@icure/cardinal-prescription-be-react)](https://www.npmjs.com/package/@icure/cardinal-prescription-be-react)
 
-- 🔐 Practitioner certificate management (Belgium)
-- 🔍 Medication search — SAM (Belgium) or medINDEX (Switzerland), behind one country-configurable provider
-- 📝 Electronic prescription creation & editing (Belgium)
-- 🧾 Prescription overview & sending (Belgium)
-- 🖨 Printing of prescriptions (Belgium)
+React components that let healthcare professionals search for medicines, create electronic prescriptions, and send and print them.
 
-> 💡**Note:**
-> Belgium integration targets [Belgium’s SAM platform](https://www.samportal.be/nl/sam/documentation) and Recip-e.
-> Switzerland support is medication search only this phase — see
-> [`packages/cardinal-prescription-be-react/README.md`](packages/cardinal-prescription-be-react/README.md#switzerland-medindex-support)
-> for the full API and its scope. Both can be embedded into other medical software projects as a drop-in feature.
+> [!NOTE]
+> Belgium has the complete flow, from search to sending with Recip-e. Switzerland has medication search only.
 
-## 📚Table of Contents
+## Contents
 
-- [About iCure and Cardinal](#about-icure-and-cardinal)
 - [Features](#features)
-- [Technologies](#technologies)
-- [Prerequisites](#prerequisites)
-- [Getting Started](#getting-started)
-- [Available Components and How to Use Them](#available-components-and-how-to-use-them)
-- [Theming, dark mode and a custom posology editor](#theming-dark-mode-and-a-custom-posology-editor)
-- [Available APIs](#available-apis)
-- [SAM and Recip-e Requirements](#sam-and-recip-e-requirements)
-- [Medications of Interest for Tests](#medications-of-interest-for-tests)
-- [Example Demo Application](#example-demo-application)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [Components](#components)
+- [Functions](#functions)
+- [Theming](#theming)
+- [Run the demo](#run-the-demo)
+- [Before going to production](#before-going-to-production)
+- [Development](#development)
+- [Related projects](#related-projects)
+- [Help](#help)
+- [License](#license)
 
-## 🏢About iCure and Cardinal
+## Features
 
-![iCure logo](https://raw.githubusercontent.com/icure/cardinal-prescription-angular/main/public/assets/icure.svg)
+| Feature                                                                | Belgium | Switzerland |
+| ---------------------------------------------------------------------- | ------- | ----------- |
+| Medication search                                                      | SAM v2  | medINDEX    |
+| Regulatory information on each medicine                                | Yes     | Yes         |
+| eHealth certificate, stored encrypted in the browser                   | Yes     | -           |
+| Create and modify prescriptions, with structured or free-text posology | Yes     | -           |
+| Send prescriptions to Recip-e                                          | Yes     | -           |
+| Print prescriptions                                                    | Yes     | -           |
 
-[iCure](https://icure.com/en/) is the company that provides a **secure, end-to-end encrypted backend-as-a-service** for
-Health-Tech, allowing companies to build fully compliant medical solutions faster.
+The interface is available in French, Dutch, German and English. You can adapt the colors and sizes, and use dark mode.
 
-![Cardinal logo](https://raw.githubusercontent.com/icure/cardinal-prescription-angular/main/public/assets/cardinal.svg)
+## Requirements
 
-[Cardinal](https://cardinalsdk.com/en) is iCure’s backend platform that provides data management, security, and
-interoperability features. _In this project, we do not use the Cardinal backend directly — we integrate with iCure's
-public API to access its SAM and Free Health Connector (FHC) features._
+- React 18 or 19
 
-[Free Health Connector (FHC)](https://icure.com/en/products/cardinal-free-health-connector/)
-The Cardinal Free Health Connector (FHC) is iCure’s open-source implementation of Belgium’s eHealth infrastructure. It
-enables secure, standards-based connections to government and regional healthcare systems
+For Belgium:
 
-## ✨Features
+- An iCure account for a healthcare professional, to access SAM. In the [Cockpit](https://cockpit.icure.dev), [create the healthcare professional](https://docs.icure.com/cockpit/how-to/how-to-manage-hcp#creating-an-hcp), then [generate an authentication token](https://docs.icure.com/cockpit/how-to/how-to-manage-hcp#generating-an-authentication-token).
+- A valid eHealth certificate (acceptance or production), to send prescriptions
 
-- 🇧🇪 Designed for Belgian healthcare professionals, with 🇨🇭 Swiss medication search alongside it
-- 🔐 Practitioner certificate upload & verification (Belgium)
-- 🔍 Medication search powered by iCure's SAM SDK (Belgium) or medINDEX (Switzerland), selected via one
-  `createMedicationProvider({ country: 'be' | 'ch', ... })` call
-- 🔎 Unified Swiss search over product/brand name, active substance, and ATC code/class in a single query
-- 🏷 Country-blind regulatory badge registry — SAM badges (Belgium) and medINDEX badges (Switzerland) render
-  automatically, no app-level setup
-- 📝 Create, edit, list, send, and print prescriptions (Belgium)
-- 🧠 Structured and unstructured posology support (Belgium)
-- 📜 Interacts with Recip-e to send prescriptions (Belgium)
-- 🧩 Ready to integrate into medical apps
-- 💾 Secure certificate storage in browser (Belgium)
-- 🌍 Fully internationalized (French, Dutch, German, English)
+For Switzerland:
 
-## 🧰Technologies
+- The address of a medINDEX server. It needs no account or certificate.
 
-- **React 18+**
-- **iCure SDKs** (`@icure/be-fhc-lite-api`, `@icure/cardinal-be-sam-sdk` for SAM/Belgium, `@icure/medindex-sdk` for
-  medINDEX/Switzerland, `@icure/medication-sdk`)
-- **TypeScript**
-- **React Hook Form** for forms
-- **Styled-components** for UI styling
-- **UUID** for unique identifiers
-- **jsBarcode** for barcode generation
+## Installation
 
-## 🛠Prerequisites
-
-Before starting, make sure you have:
-
-- **Node.js v16+** and **Yarn** or **npm** installed
-- A **valid Belgian practitioner certificate file** to load into the app
-- **Practitioner credentials** for iCure authentication (generated in your app using `@icure/cardinal-sdk` or via iCure
-  Cockpit for test purposes):
-  - [Create a HCP in Cockpit](https://docs.icure.com/cockpit/how-to/how-to-manage-hcp#creating-an-hcp)
-  - [Generate the authentication token for the HCP](https://docs.icure.com/cockpit/how-to/how-to-manage-hcp#generating-an-authentication-token)
-- **Patient** and **healthcare professional** information to populate prescriptions
-
-## 🚀Getting Started
-
-### 1. Install the library
+For Belgium:
 
 ```bash
-yarn add @icure/cardinal-prescription-be-react
+npm install @icure/cardinal-prescription-be-react @icure/cardinal-be-sam-sdk @icure/be-fhc-lite-api
 ```
 
-or
+For Switzerland:
 
 ```bash
-npm install @icure/cardinal-prescription-be-react
+npm install @icure/cardinal-prescription-be-react @icure/medindex-sdk
 ```
 
-### 2. Peer dependencies
+## Quick start
 
-Your project should use React 18+ and styled-components 6+.
+### Belgium
 
-## 🧩Available Components and How to Use Them
+This example shows the medication search:
 
-Below are usage examples as seen in the latest demo app:
+```tsx
+import { useEffect, useMemo, useState } from 'react'
+import { createMedicationProvider, MedicationSearch } from '@icure/cardinal-prescription-be-react'
+import { CardinalBeSamSdk, Credentials, type SamV2Api } from '@icure/cardinal-be-sam-sdk'
 
-### 🧾`<PractitionerCertificate />`
+// The demo app uses this address. See "Before going to production".
+const ICURE_URL = 'https://nightly.icure.cloud'
 
-Handles practitioner certificate upload, decryption, and validation.
+export const BelgianSearch = ({ username, password }: { username: string; password: string }) => {
+  const [sam, setSam] = useState<SamV2Api>()
 
-```jsx
-import { PractitionerCertificate } from '@icure/cardinal-prescription-be-react'
-;<PractitionerCertificate
-  certificateValid={isCertificateValid}
-  certificateUploaded={isCertificateUploaded}
-  errorWhileVerifyingCertificate={errorWhileVerifyingCertificate}
-  onResetCertificate={onResetCertificate}
-  onUploadCertificate={onUploadCertificate}
-  onDecryptCertificate={onDecryptCertificate}
-/>
+  useEffect(() => {
+    CardinalBeSamSdk.initialize(undefined, ICURE_URL, new Credentials.UsernamePassword(username, password))
+      .then((sdk) => setSam(sdk.sam))
+      .catch(console.error)
+  }, [username, password])
+
+  // 'P' is for public pharmacies
+  const provider = useMemo(() => sam && createMedicationProvider({ country: 'be', sdk: sam, deliveryEnvironment: 'P' }), [sam])
+
+  if (!provider) return <p>Loading...</p>
+  return <MedicationSearch medicationProvider={provider} onAddPrescription={(medication) => console.log(medication.title)} disableInputEventsTracking={false} />
+}
 ```
 
-### 💊`<MedicationSearch />`
+The `username` is the email address of the healthcare professional, and the `password` is the authentication token.
 
-Medication search interface, backed by whichever `MedicationProvider` you pass in — SAM for Belgium or medINDEX
-for Switzerland. Triggers an event when a medication is selected for prescription.
+For the complete flow (certificate, search, prescription, sending and printing), see [`BelgiumTab.tsx`](packages/demo-app/src/tabs/BelgiumTab.tsx) in the demo app.
 
-```jsx
-import { MedicationSearch, createMedicationProvider } from '@icure/cardinal-prescription-be-react'
+### Switzerland
 
-const medicationProvider = createMedicationProvider({ country: 'be', sdk: cardinalSdkInstance, deliveryEnvironment: 'P' })
-;<MedicationSearch medicationProvider={medicationProvider} onAddPrescription={onCreatePrescription} disableInputEventsTracking={isPrescriptionModalOpen} />
+```tsx
+import { createMedicationProvider, MedicationSearch } from '@icure/cardinal-prescription-be-react'
+import { MedIndexClient } from '@icure/medindex-sdk'
+
+const client = new MedIndexClient({
+  baseUrl: 'http://localhost:8080/rest/v2/medindex', // The address of your medINDEX server
+  fetch: window.fetch.bind(window), // Needed in browsers
+})
+const provider = createMedicationProvider({ country: 'ch', client })
+
+export const SwissSearch = () => (
+  <MedicationSearch medicationProvider={provider} onAddPrescription={(medication) => console.log(medication.title)} disableInputEventsTracking={false} />
+)
 ```
 
-> See [the library's README](packages/cardinal-prescription-be-react/README.md#switzerland-medindex-support) for
-> the `country: 'ch'` (medINDEX) variant and its scope.
+One search covers product names, active substances and ATC codes. For more, see [`SwitzerlandTab.tsx`](packages/demo-app/src/tabs/SwitzerlandTab.tsx) in the demo app.
 
-### 📋`<PrescriptionList />`
+## Components
 
-Lists created prescriptions and exposes actions to send, modify, print, or delete them.
+| Component                 | Purpose                                              | Country              |
+| ------------------------- | ---------------------------------------------------- | -------------------- |
+| `PractitionerCertificate` | Uploads, unlocks and checks the eHealth certificate  | Belgium              |
+| `MedicationSearch`        | Searches for medicines                               | Belgium, Switzerland |
+| `PrescriptionModal`       | Creates or modifies a prescription                   | Belgium              |
+| `PrescriptionList`        | Lists the prescriptions, with send and print buttons | Belgium              |
+| `PrescriptionPrintModal`  | Shows a printable version                            | Belgium              |
+| `MedicationCard`          | Shows one medicine with its regulatory information   | Belgium, Switzerland |
 
-```html
-import { PrescriptionList } from '@icure/cardinal-prescription-be-react'
+For examples of each component, see the [package documentation](packages/cardinal-prescription-be-react/README.md#available-components-and-how-to-use-them).
 
-<PrescriptionList
-  prescribedMedications="{"
-  prescriptions
-  }
-  handleDeletePrescription="{"
-  onDeletePrescription
-  }
-  handleModifyPrescription="{"
-  onModifyPrescription
-  }
-  handleSendPrescriptions="{"
-  handleSendPrescriptions
-  }
-  handlePrintPrescriptions="{"
-  handlePrintPrescriptions
-  }
-/>
+## Functions
+
+| Function                       | Purpose                                                           |
+| ------------------------------ | ----------------------------------------------------------------- |
+| `createMedicationProvider`     | Connects the search to SAM or medINDEX                            |
+| `cardinalLanguage`             | Sets the language: `fr`, `nl`, `de` or `en`                       |
+| `uploadAndEncryptCertificate`  | Encrypts the certificate and saves it in the browser              |
+| `loadCertificateInformation`   | Finds a saved certificate                                         |
+| `validateDecryptedCertificate` | Checks the certificate and its password                           |
+| `deleteCertificate`            | Deletes a saved certificate                                       |
+| `createIndexedDbTokenStore`    | Creates the cache that the certificate check and the sending need |
+| `fetchSamVersion`              | Gets the SAM version, which is needed to send prescriptions       |
+| `sendRecipe`                   | Sends a prescription to Recip-e                                   |
+
+For examples of each function, see the [package documentation](packages/cardinal-prescription-be-react/README.md#available-apis).
+
+## Theming
+
+Change the look with CSS properties that start with `--cp-`:
+
+```css
+:root {
+  --cp-color-primary: #084b83;
+  --cp-font-family: 'Lato', sans-serif;
+}
 ```
 
-### 📝`<PrescriptionModal />`
+For dark mode, add `data-cp-theme="dark"` to a parent element, or `data-cp-theme="auto"` to follow the user's system.
 
-Modal for creating or modifying prescriptions.
+You can also replace the posology field with your own editor. See [all theme properties](packages/cardinal-prescription-be-react/README.md#theming) and the [custom posology editor](packages/cardinal-prescription-be-react/README.md#custom-posology-editor-posologyeditor).
 
-#### For creating:
+## Run the demo
 
-```html
-<PrescriptionModal onClose="{onClosePrescriptionModal}" onSubmit="{onSubmitCreatePrescription}" modalMood="create" medicationToPrescribe="{medicationToPrescribe}" />
-```
-
-#### For modifying:
-
-```html
-<PrescriptionModal onClose="{onClosePrescriptionModal}" onSubmit="{onSubmitModifyPrescription}" modalMood="modify" prescriptionToModify="{prescriptionToModify}" />
-```
-
-### 🖨`<PrescriptionPrintModal />`
-
-Printable PDF view of prescriptions.
-
-```html
-import { PrescriptionPrintModal } from '@icure/cardinal-prescription-be-react' import { HealthcareParty, Patient } from '@icure/be-fhc-lite-api' // types for prescriber and patient
-
-<PrescriptionPrintModal prescribedMedications="{prescriptions}" prescriber="{hcp}" patient="{patient}" closeModal="{onClosePrescriptionPrintModal}" />
-```
-
-## 🎨Theming, dark mode and a custom posology editor
-
-Since 0.2.0 the components inject no global CSS, read every visual value from a `--cp-*` CSS custom property (with the
-library's value as the fallback), offer opt-in dark defaults (`data-cp-theme="dark" | "auto"`), size every control to
-44 px on touch screens, and `PrescriptionModal` accepts a `posologyEditor` component in place of its free-text posology
-field. The package README ([`packages/cardinal-prescription-be-react/README.md`](packages/cardinal-prescription-be-react/README.md),
-sections "Theming" and "Custom posology editor") lists every property and documents the editor interface.
-
-## 🧠Available APIs
-
-Alongside React components, the library exports key APIs for working directly with CardinalSDK and Free Health
-Connector (FHC) for authentication,
-and utility logic.
-
-### 🌐Set the active language
-
-Set the library’s language (for UI and errors):
-
-```html
-import { cardinalLanguage } from '@icure/cardinal-prescription-be-react' // Available: 'en', 'fr', 'nl', 'de' cardinalLanguage.setLanguage('fr') const currentLang =
-cardinalLanguage.getLanguage()
-```
-
-### 🗝️Certificate management
-
-#### 🔍Load and decrypt practitioner certificate information from browser storage:
-
-```html
-import { loadCertificateInformation } from '@icure/cardinal-prescription-be-react' const result = await loadCertificateInformation(hcpSsin) if (result) {
-setCertificateUploaded(!!res) }
-```
-
-#### ⬆️Upload and encrypt a new certificate:
-
-```html
-import { uploadAndEncryptCertificate } from '@icure/cardinal-prescription-be-react' await uploadAndEncryptCertificate(hcpSsin, passphrase, certificateArrayBuffer)
-```
-
-#### 🗑️Delete a stored certificate:
-
-```html
-import { deleteCertificate } from '@icure/cardinal-prescription-be-react' await deleteCertificate(hcpSsin)
-```
-
-#### ✅ Validate a decrypted certificate:
-
-```html
-import { validateDecryptedCertificate } from '@icure/cardinal-prescription-be-react' const validation = await validateDecryptedCertificate(hcp, passphrase) if (validation.status) {
-// Certificate is valid } else { // validation.error contains error details (per language) }
-```
-
-### 📝Prescription APIs
-
-#### 📤Send a prescription (“Recip-e”):
-
-```html
-import { sendRecipe } from '@icure/cardinal-prescription-be-react' const result = await sendRecipe( { vendor, // { vendorName, vendorEmail, vendorPhone } samPackage, // {
-packageName, packageVersion } }, samVersion, // Fetched from SAM SDK hcp, // Healthcare professional object patient, // Patient object prescribedMedication, // Medication details
-passphrase // Certificate passphrase ) // result[0]?.rid contains the prescription RID if successful
-```
-
-### 🔄Work with SAM SDK
-
-#### ℹ️Fetch the current SAM version:
-
-```html
-import { fetchSamVersion } from '@icure/cardinal-prescription-be-react' const samVersion = await fetchSamVersion(samSdkInstance) // samSdkInstance is an instance of
-CardinalBeSamApi.sam (see demo)
-```
-
-## 📜SAM and Recip-e requirements
-
-When the prescriber selects a medication, this application integrates with the SAMv2 database to provide all up-to-date
-metadata. This includes:
-
-- Links to the leaflet & SPC.
-- Special status indicators:
-  - Black triangle (additional monitoring).
-  - RMA material links.
-  - DHPC communications.
-  - Temporary supply problems.
-  - End of commercialization or future commercialization.
-  - VMP group information and switch statuses.
-  - Conditions of delivery/prescription and risk minimization messages.
-  - Reimbursement details (chapters, categories, extra reimbursement for youth contraception).
-
-More information is available on the [SAM portal](https://www.samportal.be/nl/sam/documentation).
-
-## 🧪Medications of interest for tests
-
-#### 🚨Commercialization & supply problems
-
-- `Polydexa 10 mg/ml`
-- `Crestor`
-- `Cisplatine Teva 1 mg/ml inf. sol. (conc.) i.v. vial 50 ml`
-
-#### 📅Future commercialization
-
-- `Kaftrio` (black triangle)
-- `Increlex` (black/orange triangle)
-
-#### 🧬Doping status
-
-- `Ultiva`
-- `Rapifen`
-
-#### ⚠️Black triangle (additional monitoring), RMA
-
-- `Increlex`
-
-> 💡**Note:**
-> This module is built for integration with [Belgium’s SAM platform](https://www.samportal.be/nl/sam/documentation), is
-> modular, and can be easily adapted for use in other medical solutions.
-
-## 📦Example: Demo Application
-
-To see the full working version, you can clone the GitHub repository and run the included demo app.
+You need Node.js 20.19 or later (or 22.12 or later) and Yarn 4.
 
 ```bash
-git clone https://github.com/icure/cardinal-prescription-react
+git clone https://github.com/icure/cardinal-prescription-react.git
 cd cardinal-prescription-react
 yarn install
+yarn build
+cp packages/demo-app/.env.example packages/demo-app/.env.local
+```
+
+Write your own values in `packages/demo-app/.env.local`, then start the demo:
+
+```bash
 yarn start
 ```
 
-> Make sure to set up your .env variables or hardcode your credentials and HCP/Patient data for testing.
+The demo has a Belgium tab and a Switzerland tab. The [demo documentation](packages/demo-app/README.md) explains each setting.
 
-The demo app has a **Belgium** tab (certificate + SAM + Recip-e, as documented above) and a **Switzerland** tab
-(medINDEX medication search only, no certificate/auth needed). The Switzerland tab needs a medINDEX server
-reachable at `VITE_MEDINDEX_URL` (defaults to `http://localhost:8080/rest/v2/medindex`) — see
-[`packages/demo-app/README.md`](packages/demo-app/README.md) for the full `.env.local` setup.
+### Medicines to test with
 
-## 🆕 Update & Republish the Library
+These Belgian medicines show special cases:
 
-1. After making changes:
+| Case                                        | Medicines                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Commercialization or supply problems        | `Polydexa 10 mg/ml`, `Crestor`, `Cisplatine Teva 1 mg/ml inf. sol. (conc.) i.v. vial 50 ml` |
+| Future commercialization                    | `Kaftrio`, `Increlex`                                                                       |
+| Narcotic, specially regulated               | `Ultiva`, `Rapifen`                                                                         |
+| Additional monitoring (black triangle), RMA | `Increlex`                                                                                  |
 
-Bump version in package.json (e.g., "version": "1.0.1").
+## Before going to production
 
-2. Rebuild:
+- **Certification**: you need to pass the SAM and Recip-e certification to use this library in production in Belgium. See the [SAM documentation](https://www.samportal.be/nl/sam/documentation).
+- **iCure address**: the demo app and the tests of this repository use `https://nightly.icure.cloud`, where the SAM v2 endpoints of `@icure/cardinal-be-sam-sdk` are available. Ask iCure which address to use in production.
+- **Freehealth Connector (FHC) address**: use `https://fhcacc.icure.cloud` with an acceptance certificate, and `https://fhcprd.icure.cloud` with a production certificate.
+- **Vendor details**: replace the test `vendor` and `samPackage` values from the demo with your own.
+
+## Development
+
+| Command                 | What it does                                                      |
+| ----------------------- | ----------------------------------------------------------------- |
+| `yarn build`            | Builds the library                                                |
+| `yarn test`             | Runs the unit tests                                               |
+| `yarn test:e2e:harness` | Runs the browser tests that work offline (run `yarn build` first) |
+| `yarn lint`             | Checks the code                                                   |
+| `yarn format`           | Formats the code                                                  |
+
+The demo uses the built library, so run `yarn build` after you change the library. See [TESTING.md](TESTING.md) for more about the tests.
+
+To publish a new version, change `version` in `packages/cardinal-prescription-be-react/package.json`, then run:
 
 ```bash
 yarn build
-```
-
-3. Go to dist/... folder and publish again:
-
-```bash
 cd packages/cardinal-prescription-be-react
-
 npm publish
 ```
+
+## Related projects
+
+- [cardinal-prescription-angular](https://github.com/icure/cardinal-prescription-angular): the Angular version
+- [cardinal-prescription-svelte](https://github.com/icure/cardinal-prescription-svelte): the Svelte version
+- [freehealth-connector](https://github.com/icure/freehealth-connector): the connector to the Belgian eHealth platform
+
+## Help
+
+- [Cardinal documentation](https://docs.icure.com/)
+- [Discord community](https://discord.gg/eJzV864ahA)
+- Bugs: [open an issue](https://github.com/icure/cardinal-prescription-react/issues)
+- Other questions: [contact@icure.com](mailto:contact@icure.com)
+
+## License
+
+MIT
